@@ -631,10 +631,10 @@ int loopOptions(
                 bruceConfig.setDevMode(true);
                 displayInfo("Dev Mode Enabled", true);
             }
-            if (millis() - _clock_bat_timer > 30000) {
-                _clock_bat_timer = millis();
-                drawStatusBar(); // update clock and battery status each 30s
-            }
+        }
+        if (millis() - _clock_bat_timer > 30000) {
+            _clock_bat_timer = millis();
+            drawStatusBar(); // status-only refresh; avoid redrawing the menu/list
         }
 
         if (redraw) {

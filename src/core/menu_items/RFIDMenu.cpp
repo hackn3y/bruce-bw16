@@ -51,6 +51,7 @@ void RFIDMenu::optionsMenu() {
 #endif
 #endif
     options.push_back({"Config", [this]() { configMenu(); }});
+    options.push_back({"Back", []() { returnToMenu = true; }});
 
 #if !defined(REMOVE_RFID_HW_INTERFACE)
 #ifndef LITE_VERSION

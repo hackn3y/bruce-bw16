@@ -1,7 +1,201 @@
 #if !defined(LITE_VERSION)
 #include "wire_commands.h"
+#include "modules/wifi/bw16_poc.h"
+#include "modules/wifi/bw16_scanner.h"
 #include "modules/wire/wire_tools.h"
 #include <globals.h>
+
+static constexpr uint8_t BW16_I2C_ADDRESS = 0x2A;
+static constexpr uint8_t BW16_I2C_PING = 0x01;
+static constexpr uint8_t BW16_I2C_INFO = 0x02;
+static constexpr uint8_t BW16_I2C_STATUS = 0x03;
+static constexpr uint8_t BW16_I2C_SCAN_24 = 0x10;
+static constexpr uint8_t BW16_I2C_SCAN_5 = 0x11;
+static constexpr uint8_t BW16_I2C_SCAN_DUAL = 0x12;
+static constexpr uint8_t BW16_I2C_SCAN_STATUS = 0x20;
+static constexpr uint8_t BW16_I2C_COUNT = 0x21;
+static constexpr uint8_t BW16_I2C_RECORD = 0x22;
+static constexpr uint8_t BW16_I2C_CHUNK = 0x30;
+static constexpr uint8_t BW16_I2C_PROTOCOL_VERSION = 8;
+static uint16_t bw16I2cNextTransaction = 1;
+
+static bool bw16I2cWriteRead(uint8_t command, const uint8_t *arguments, uint8_t argumentCount,
+                             uint8_t expectedKind, uint8_t &frameKind, uint8_t *payload,
+                             uint8_t &payloadLength) {
+    I2CLease lease = i2cLeaseBus(I2CBusId::Sys);
+    if (!lease) {
+        serialDevice->println("ERROR: BW16 I2C bus unavailable");
+        return false;
+    }
+    lease.setTimeOut(50);
+
+    TwoWire *wire = lease.wire();
+    if (wire == nullptr) return false;
+
+    uint16_t transaction = bw16I2cNextTransaction++;
+    if (bw16I2cNextTransaction == 0) bw16I2cNextTransaction = 1;
+    wire->beginTransmission(BW16_I2C_ADDRESS);
+    wire->write(command);
+    wire->write((uint8_t)(transaction >> 8));
+    wire->write((uint8_t)transaction);
+    for (uint8_t i = 0; i < argumentCount; i++) wire->write(arguments[i]);
+    if (wire->endTransmission() != 0) {
+        serialDevice->println("ERROR: BW16 I2C command write failed");
+        return false;
+    }
+
+    for (uint8_t attempt = 0; attempt < 10; attempt++) {
+        delay(attempt == 0 ? 5 : 2);
+        uint8_t buffer[64];
+        size_t received = wire->requestFrom((int)BW16_I2C_ADDRESS, (int)sizeof(buffer));
+        size_t count = 0;
+        while (wire->available() && count < sizeof(buffer)) {
+            buffer[count++] = (uint8_t)wire->read();
+        }
+        if (received == 0 && count == 0) continue;
+        if (count < 10 || buffer[0] != 0xA5 || buffer[1] != 0x5A) continue;
+        frameKind = buffer[2];
+        if (frameKind != expectedKind || buffer[4] != BW16_I2C_PROTOCOL_VERSION) continue;
+        if (buffer[5] != (uint8_t)(transaction >> 8) || buffer[6] != (uint8_t)transaction) continue;
+        if (buffer[3] < 6 || buffer[3] > 60) continue;
+        payloadLength = buffer[3] - 6;
+        if (payloadLength > 54) payloadLength = 54;
+        if (payload != nullptr) memcpy(payload, buffer + 10, payloadLength);
+        return frameKind != 0xFF;
+    }
+    serialDevice->println("ERROR: BW16 I2C response timeout");
+    return false;
+}
+
+static bool bw16I2cTransaction(uint8_t command, String &response) {
+    uint8_t kind = 0;
+    uint8_t buffer[60] = {0};
+    uint8_t length = 0;
+    if (!bw16I2cWriteRead(command, nullptr, 0, command, kind, buffer, length)) return false;
+    response = "";
+    for (uint8_t i = 0; i < length; i++) response += (char)buffer[i];
+    return true;
+}
+
+uint32_t wireBw16I2cDetectCallback(cmd *c) {
+    serialDevice->println(BW16Scanner::detect()
+                             ? "OK: BW16 I2C device detected at 0x2A"
+                             : "ERROR: BW16 I2C device not detected at 0x2A");
+    return BW16Scanner::detect();
+}
+
+uint32_t wireBw16I2cPingCallback(cmd *c) {
+    String response;
+    if (!BW16Scanner::ping(response)) {
+        serialDevice->println("ERROR: BW16 I2C response timeout");
+        return false;
+    }
+    serialDevice->println(response);
+    return true;
+}
+
+uint32_t wireBw16I2cInfoCallback(cmd *c) {
+    String response;
+    if (!BW16Scanner::info(response)) {
+        serialDevice->println("ERROR: BW16 I2C response timeout");
+        return false;
+    }
+    serialDevice->println(response);
+    return true;
+}
+
+static uint32_t wireBw16I2cStartScan(uint8_t command) {
+    if (!BW16Scanner::startScan(command)) {
+        serialDevice->println("ERROR: BW16 I2C response timeout");
+        return false;
+    }
+    serialDevice->println("I2C_SCAN_START ACK");
+    return true;
+}
+
+uint32_t wireBw16I2cScan24Callback(cmd *c) { return wireBw16I2cStartScan(BW16_I2C_SCAN_24); }
+uint32_t wireBw16I2cScan5Callback(cmd *c) { return wireBw16I2cStartScan(BW16_I2C_SCAN_5); }
+uint32_t wireBw16I2cScanDualCallback(cmd *c) { return wireBw16I2cStartScan(BW16_I2C_SCAN_DUAL); }
+
+uint32_t wireBw16I2cScanStatusCallback(cmd *c) {
+    BW16Scanner::ScanStatus status;
+    if (!BW16Scanner::status(status)) {
+        serialDevice->println("ERROR: BW16 I2C response timeout");
+        return false;
+    }
+    serialDevice->println("I2C_SCAN_STATUS state=" + String((unsigned int)status.state) +
+                          " count=" + String((unsigned int)status.count) +
+                          " generation=" + String((unsigned int)status.generation));
+    return true;
+}
+
+uint32_t wireBw16I2cCountCallback(cmd *c) {
+    uint16_t count = 0, generation = 0;
+    if (!BW16Scanner::count(count, generation)) {
+        serialDevice->println("ERROR: BW16 I2C response timeout");
+        return false;
+    }
+    serialDevice->println("I2C_SCAN_COUNT " + String((unsigned int)count) +
+                          " generation=" + String((unsigned int)generation));
+    return true;
+}
+
+uint32_t wireBw16I2cRecordCallback(cmd *c) {
+    Command command(c);
+    uint16_t index = (uint16_t)strtoul(command.getArgument("index").getValue().c_str(), nullptr, 10);
+    BW16Scanner::ScanStatus status;
+    if (!BW16Scanner::status(status)) return false;
+    BW16Scanner::NetworkRecord record;
+    if (!BW16Scanner::record(index, status.generation, record)) {
+        serialDevice->println("ERROR: BW16 I2C record index " + String((unsigned int)index) +
+                              " out of range");
+        return false;
+    }
+    serialDevice->println(record.text);
+    return true;
+}
+
+uint32_t wireBw16I2cRecordRawCallback(cmd *c) {
+    Command command(c);
+    uint16_t index = (uint16_t)strtoul(command.getArgument("index").getValue().c_str(), nullptr, 10);
+    BW16Scanner::ScanStatus status;
+    if (!BW16Scanner::status(status)) return false;
+    uint8_t payload[54] = {};
+    uint8_t length = 0;
+    uint16_t generation = 0;
+    if (!BW16Scanner::recordRaw(index, status.generation, payload, length, generation)) {
+        serialDevice->println("ERROR: BW16 I2C recordraw failed");
+        return false;
+    }
+    serialDevice->print("I2C_RECORDRAW generation=" + String((unsigned int)generation) +
+                        " length=" + String((unsigned int)length) + " data=");
+    for (uint8_t i = 0; i < length; i++) {
+        if (payload[i] < 16) serialDevice->print("0");
+        serialDevice->print(String(payload[i], HEX));
+        if (i + 1 < length) serialDevice->print(" ");
+    }
+    serialDevice->println();
+    return true;
+}
+
+uint32_t wireBw16I2cChunkCallback(cmd *c) {
+    Command command(c);
+    uint16_t offset = (uint16_t)strtoul(command.getArgument("offset").getValue().c_str(), nullptr, 10);
+    BW16Scanner::ScanStatus status;
+    if (!BW16Scanner::status(status)) return false;
+    uint8_t data[54] = {}, length = 0;
+    uint16_t generation = 0;
+    if (!BW16Scanner::chunk(offset, status.generation, data, length, generation) || length == 0) {
+        serialDevice->println("ERROR: BW16 I2C chunk offset " + String((unsigned int)offset) +
+                              " out of range");
+        return false;
+    }
+    serialDevice->print("I2C_CHUNK offset=" + String((unsigned int)offset) +
+                        " length=" + String((unsigned int)length) + " data=");
+    serialDevice->write(data, length);
+    serialDevice->println();
+    return true;
+}
 
 /*********************************************************************
 **  wire uart ...
@@ -321,6 +515,103 @@ void createWireContCommand(Command *wireCmd) {
     testCmd.addPosArg("pin_b", "-1"); // pin_b < 0 tests pin_a against GND
 }
 
+static bool wireBw16ResolvePins(Command &command, int &rx, int &tx) {
+    rx = (int)strtol(command.getArgument("rx").getValue().c_str(), nullptr, 10);
+    tx = (int)strtol(command.getArgument("tx").getValue().c_str(), nullptr, 10);
+    if (rx < 0) rx = bruceConfigPins.uart_bus.rx;
+    if (tx < 0) tx = bruceConfigPins.uart_bus.tx;
+    if (rx < 0 || tx < 0) {
+        serialDevice->println("ERROR: UART pins not configured");
+        return false;
+    }
+    return true;
+}
+
+uint32_t wireBw16PingCallback(cmd *c) {
+    Command command(c);
+    int rx, tx;
+    if (!wireBw16ResolvePins(command, rx, tx)) return false;
+    if (!BW16POC::begin(rx, tx)) {
+        serialDevice->println("ERROR: BW16 UART open failed");
+        return false;
+    }
+    String firmware;
+    bool detected = BW16POC::ping(firmware);
+    BW16POC::end();
+    if (!detected) {
+        serialDevice->println("ERROR: BW16 timeout/disconnected");
+        return false;
+    }
+    serialDevice->println("OK: " + firmware);
+    return true;
+}
+
+uint32_t wireBw16ScanCallback(cmd *c) {
+    Command command(c);
+    int rx, tx;
+    if (!wireBw16ResolvePins(command, rx, tx)) return false;
+
+    String bandName = command.getArgument("band").getValue();
+    uint8_t band = 0;
+    if (bandName == "24") band = 24;
+    else if (bandName == "5") band = 5;
+    else if (bandName == "dual") band = 0;
+    else {
+        serialDevice->println("ERROR: band must be 24, 5 or dual");
+        return false;
+    }
+
+    if (!BW16POC::begin(rx, tx)) {
+        serialDevice->println("ERROR: BW16 UART open failed");
+        return false;
+    }
+    std::vector<BW16POC::ScanResult> results;
+    String error;
+    bool ok = BW16POC::scan(band, results, error);
+    BW16POC::end();
+    if (!ok) {
+        serialDevice->println("ERROR: " + error);
+        return false;
+    }
+    serialDevice->println("OK: " + String(results.size()) + " networks");
+    for (const auto &network : results) {
+        serialDevice->println(
+            network.bssid + " ch=" + String(network.channel) + " rssi=" + String(network.rssi) +
+            " sec=" + network.security + " ssid=" + network.ssid
+        );
+    }
+    return true;
+}
+
+void createWireBw16Command(Command *wireCmd) {
+    Command bw16Cmd = wireCmd->addCompositeCmd("bw16");
+
+    Command pingCmd = bw16Cmd.addCommand("ping", wireBw16PingCallback);
+    pingCmd.addPosArg("rx", "-1");
+    pingCmd.addPosArg("tx", "-1");
+
+    Command scanCmd = bw16Cmd.addCommand("scan", wireBw16ScanCallback);
+    scanCmd.addPosArg("band");
+    scanCmd.addPosArg("rx", "-1");
+    scanCmd.addPosArg("tx", "-1");
+
+    Command i2cCmd = bw16Cmd.addCompositeCmd("i2c");
+    i2cCmd.addCommand("detect", wireBw16I2cDetectCallback);
+    i2cCmd.addCommand("ping", wireBw16I2cPingCallback);
+    i2cCmd.addCommand("info", wireBw16I2cInfoCallback);
+    i2cCmd.addCommand("scan24", wireBw16I2cScan24Callback);
+    i2cCmd.addCommand("scan5", wireBw16I2cScan5Callback);
+    i2cCmd.addCommand("scandual", wireBw16I2cScanDualCallback);
+    i2cCmd.addCommand("scanstatus", wireBw16I2cScanStatusCallback);
+    i2cCmd.addCommand("count", wireBw16I2cCountCallback);
+    Command recordCmd = i2cCmd.addCommand("record", wireBw16I2cRecordCallback);
+    recordCmd.addPosArg("index", "0");
+    Command recordRawCmd = i2cCmd.addCommand("recordraw", wireBw16I2cRecordRawCallback);
+    recordRawCmd.addPosArg("index", "0");
+    Command chunkCmd = i2cCmd.addCommand("chunk", wireBw16I2cChunkCallback);
+    chunkCmd.addPosArg("offset", "0");
+}
+
 void createWireCommands(SimpleCLI *cli) {
     Command wireCmd = cli->addCompositeCmd("wire");
     createWireUartCommand(&wireCmd);
@@ -328,6 +619,7 @@ void createWireCommands(SimpleCLI *cli) {
     createWireSpiCommand(&wireCmd);
     createWireJtagCommand(&wireCmd);
     createWireContCommand(&wireCmd);
+    createWireBw16Command(&wireCmd);
     // TODO(logic-analyzer): held back from this release; re-enable together with the
     // Logic Analyzer menu entry in WireToolsMenu.cpp:
     // createWireLaCommand(&wireCmd);

@@ -1,6 +1,7 @@
 #include "nrf_common.h"
 #include "../../core/bus_HAL.h"
 #include "../../core/mykeyboard.h"
+#include "../wifi/bw16_poc.h"
 
 RF24 NRFradio(bruceConfigPins.NRF24_bus.io0, bruceConfigPins.NRF24_bus.cs);
 HardwareSerial NRFSerial = HardwareSerial(2); // Uses UART2 for External NRF's
@@ -30,6 +31,10 @@ void nrf_info() {
 bool nrf_start(NRF24_MODE mode) {
     bool result = false;
     if (mode == NRF_MODE_DISABLED) return false;
+    if (BW16POC::isActive()) {
+        Serial.println("nRF24 unavailable while BW16 UART POC owns UART pins");
+        return false;
+    }
 
     if (CHECK_NRF_UART(mode)) {
         if (USBserial.getSerialOutput() == &Serial1) {
@@ -73,6 +78,10 @@ bool nrf_start(NRF24_MODE mode) {
 }
 
 NRF24_MODE nrf_setMode() {
+    if (BW16POC::isActive()) {
+        Serial.println("nRF24 unavailable while BW16 UART POC owns UART pins");
+        return NRF_MODE_DISABLED;
+    }
     NRF24_MODE mode = NRF_MODE_DISABLED;
     bool nrfSPI = true;
     bool nrfUART = true;

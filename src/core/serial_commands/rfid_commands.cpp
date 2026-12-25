@@ -372,6 +372,26 @@ uint32_t rfidAutotestCallback(cmd *c) {
     return false;
 }
 
+uint32_t rfidPn532DiagCallback(cmd *c) {
+    if (bruceConfigPins.rfidModule != PN532_I2C_MODULE &&
+        bruceConfigPins.rfidModule != PN532_I2C_SPI_MODULE) {
+        serialDevice->println("ERROR: configured RFID module is not PN532 I2C");
+        return false;
+    }
+    PN532 pn532(PN532::CONNECTION_TYPE::I2C);
+    bool probed = pn532.diagnosticI2cProbe();
+    serialDevice->println(probed ? "PN532 I2C probe: OK" : "PN532 I2C probe: FAIL");
+    uint32_t version = pn532.diagnosticFirmwareVersion();
+    if (version) {
+        serialDevice->println("PN532 firmware: 0x" + String(version, HEX));
+        serialDevice->println("PN532 responding: YES");
+        return true;
+    }
+    serialDevice->println("PN532 firmware: unavailable");
+    serialDevice->println("PN532 responding: NO");
+    return false;
+}
+
 void createRfidCommands(SimpleCLI *cli) {
     Command cmd = cli->addCompositeCmd("rfid,nfc");
 
@@ -398,4 +418,5 @@ void createRfidCommands(SimpleCLI *cli) {
     Command autotestCmd = cmd.addCommand("autotest,test", rfidAutotestCallback);
     autotestCmd.addPosArg("mode", "read-write");
     autotestCmd.addPosArg("timeout", "5000");
+    cmd.addCommand("pn532diag", rfidPn532DiagCallback);
 }

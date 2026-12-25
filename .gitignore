@@ -15,6 +15,15 @@ include/webFiles.h
 include/current_year.h
 checksum.sha256
 /*.bin
+**/*.bin
+**/*.elf
+**/*.map
+**/*.checkpoint.*
+*checkpoint*.cpp.txt
+*validated.checkpoint.*
+**/wire_commands.v0.*.cpp.txt
+build/
+.pio/
 .vscode/extensions.json
 mqjs_build
 docker-logs

@@ -378,6 +378,32 @@ bool PN532::begin() {
     return i2c_check || versiondata;
 }
 
+uint32_t PN532::diagnosticFirmwareVersion() {
+    if (!_use_i2c) { nfc.begin(); return nfc.getFirmwareVersion(); }
+    if (!_i2cLease) {
+        I2CDeviceQuery query{PN532_I2C_ADDRESS};
+        query.retries = 3;
+        query.fallbackToUser = true;
+        _i2cLease = i2cLeaseDevice(query);
+        if (!_i2cLease) return 0;
+        nfc.setInterface(_i2cLease.wire());
+    }
+    nfc.begin();
+    return nfc.getFirmwareVersion();
+}
+
+bool PN532::diagnosticI2cProbe() {
+    if (!_use_i2c) return false;
+    if (!_i2cLease) {
+        I2CDeviceQuery query{PN532_I2C_ADDRESS};
+        query.retries = 3;
+        query.fallbackToUser = true;
+        _i2cLease = i2cLeaseDevice(query);
+    }
+    if (!_i2cLease) return false;
+    return i2cProbe(_i2cLease, PN532_I2C_ADDRESS);
+}
+
 int PN532::read(int cardBaudRate) {
     pageReadStatus = FAILURE;
 

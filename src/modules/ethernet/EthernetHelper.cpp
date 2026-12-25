@@ -9,6 +9,7 @@
 #include "EthernetHelper.h"
 #include "core/bus_HAL.h"
 #include "core/display.h"
+#include "modules/wifi/bw16_poc.h"
 #include <ETH.h>
 #include <Network.h>
 #include <SPI.h>
@@ -97,6 +98,11 @@ void EthernetHelper::generate_mac() {
 }
 
 bool EthernetHelper::setup() {
+    if (BW16POC::isActive()) {
+        Serial.println("W5500 unavailable while BW16 UART POC owns UART pins");
+        displayError("BW16 UART active", true);
+        return false;
+    }
     if (bruceConfigPins.W5500_bus.cs == GPIO_NUM_NC || bruceConfigPins.W5500_bus.sck == GPIO_NUM_NC ||
         bruceConfigPins.W5500_bus.miso == GPIO_NUM_NC || bruceConfigPins.W5500_bus.mosi == GPIO_NUM_NC) {
         displayError("W5500 Pins not set", true);
