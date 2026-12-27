@@ -14,7 +14,11 @@ int main() {
     s.poll(1);
     assert(!fake.host && s.fault() == Fault::Transport);
     assert(boardUsbOwner().release(Role::Console));
-    for (auto fault : {FakeDriver::Host, FakeDriver::Task, FakeDriver::Cdc, FakeDriver::Tx}) {
+    for (auto fault : {FakeDriver::Host, FakeDriver::Task, FakeDriver::Cdc,
+#ifdef BW16_STANDALONE_DIAGNOSTIC
+                       FakeDriver::Root,
+#endif
+                       FakeDriver::Tx}) {
         fake.failure = fault;
         s.start(0);
         s.poll(1);
@@ -27,6 +31,7 @@ int main() {
         assert(boardUsbOwner().current() == Role::Free);
     }
     fake.failure = FakeDriver::None;
+    fake.rootStarts = 0;
     for (int i = 0; i < 100; ++i) {
         s.start(0);
         s.poll(1);
@@ -56,6 +61,11 @@ int main() {
         assert(!fake.host && !fake.stream && !fake.worker && !fake.dev && !fake.cdc);
         assert(boardUsbOwner().current() == Role::Free);
     }
+#ifdef BW16_STANDALONE_DIAGNOSTIC
+    assert(fake.rootStarts == 100);
+#else
+    assert(fake.rootStarts == 0);
+#endif
     s.start(0);
     s.poll(1);
     fake.failure = FakeDriver::Uninstall;

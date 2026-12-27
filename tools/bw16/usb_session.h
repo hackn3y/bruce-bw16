@@ -29,7 +29,8 @@ public:
 
     void start(uint32_t now);
     void poll(uint32_t now);
-    bool scan(uint32_t now, Bw16SerialNet *out, size_t capacity);
+    enum class Band { Dual = 0, Five = 5, TwoFour = 24 };
+    bool scan(uint32_t now, Bw16SerialNet *out, size_t capacity, Band band = Band::Five);
     void cancel() { stop(); }
     void stop();
     State state() const { return current; }
@@ -41,6 +42,7 @@ private:
     Bw16Transport &io;
     State current = State::Disabled;
     Fault failure = Fault::None;
+    Band requested = Band::Five;
     Phase phase = Phase::Open;
     Bw16SerialParser parser{};
     Bw16SerialNet *output = nullptr;

@@ -28,6 +28,13 @@ def main():
                 cwd=root, check=True,
             )
             subprocess.run([str(binary)], check=True)
+            if name == "ch340":
+                subprocess.run(
+                    [os.environ.get("CXX", "g++"), "-std=c++11", "-Wall", "-Wextra", "-Werror",
+                     "-DBW16_STANDALONE_DIAGNOSTIC=1", *sources, "test_ch340.cpp", "-o", str(binary)],
+                    cwd=root, check=True,
+                )
+                subprocess.run([str(binary)], check=True)
 
 
 if __name__ == "__main__":

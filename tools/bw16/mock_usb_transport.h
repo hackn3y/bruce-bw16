@@ -34,7 +34,7 @@ struct MockUsb : Bw16Transport {
         std::string request(cmd);
         if (request == "PING\n") rx += "PONG BW16_POC=0.8.1\r\n";
         else if (request == "INFO\n") rx += "INFO BW16_POC=0.8.1\r\n";
-        else if (request == "SCAN 5\n") rx += reply;
+        else if (request == "SCAN 5\n" || request == "SCAN 24\n" || request == "SCAN DUAL\n") rx += reply;
         else return false;
         return true;
     }

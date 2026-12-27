@@ -4,8 +4,8 @@
 using State = Bw16Session::State;
 using Fault = Bw16Session::Fault;
 
-static void drain(Bw16Session &s, MockUsb &usb) {
-    for (int i = 0; i < 1024 && !usb.rx.empty(); ++i) s.poll(100+i);
+static void drain(Bw16Session &s, MockUsb &usb, uint32_t start = 100) {
+    for (int i = 0; i < 1024 && !usb.rx.empty(); ++i) s.poll(start+i);
     assert(usb.rx.empty());
 }
 
@@ -19,6 +19,26 @@ static void connectSession(Bw16Session &s, MockUsb &usb) {
 }
 
 int main() {
+    for (auto band : {Bw16Session::Band::TwoFour, Bw16Session::Band::Dual}) {
+        MockUsb transport;
+        Bw16Session session(transport);
+        connectSession(session, transport);
+        bool dual = band == Bw16Session::Band::Dual;
+        transport.chunk = 1;
+        transport.reply = dual ? "SCAN_BEGIN DUAL\n" : "SCAN_BEGIN 24\n";
+        transport.reply += "NET 02:00:00:00:00:01 6 -50 OPEN 24 \n";
+        if (dual) transport.reply += "NET 02:00:00:00:00:02 36 -50 OPEN 5 \nEND_SCAN 2\n";
+        else transport.reply += "END_SCAN 1\n";
+        Bw16SerialNet nets[2]{};
+        assert(session.scan(100, nets, 2, band));
+        assert(transport.sent == (dual ? "PING\nINFO\nSCAN DUAL\n" : "PING\nINFO\nSCAN 24\n"));
+        drain(session, transport);
+        assert(session.state() == State::Connected && session.count() == (dual ? 2 : 1));
+        transport.reply = dual ? "SCAN_BEGIN bogus\n" : "SCAN_BEGIN 5\n";
+        assert(session.scan(500, nets, 2, band));
+        drain(session, transport, 500);
+        assert(session.fault() == Fault::Protocol);
+    }
     MockUsb usb;
     Bw16SerialNet out[2]{};
     {

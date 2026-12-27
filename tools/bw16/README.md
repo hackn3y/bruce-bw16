@@ -2,6 +2,10 @@
 
 ## Experimental USB simulation
 
+See [v0.9.5 physical host preparation](VALIDATION_095.md) for Windows
+CH340 results, the locked ESP-IDF diagnostic and the electrical test gate.
+No T-Embed host operation or flashing is authorized by that procedure.
+
 [v0.9.4 and v0.9.4a hardware results](VALIDATION_094.md) cover the
 simulation menu, shared-I2C gauge failure and recovery, scanner and NFC.
 Use the [integration notes](USB_INTEGRATION.md), [partition analysis](USB_READINESS.md)

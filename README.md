@@ -2,7 +2,26 @@
 
 # :shark: Bruce
 
-## Bruce-BW16 v0.9.4a · USB simulation checkpoint
+## Bruce-BW16 v0.9.5-preflight
+
+**Windows was the USB host.** The production C++ session and parser
+communicated with a physical BW16 v0.8.1 through its CH340 at 115200 8N1.
+PING, INFO, 2.4 GHz, 5 GHz and dual-band scans passed, including fragmented
+reads, repeat scans, cancellation recovery and an idle unplug/reconnect.
+Scans took 4.31–4.58 seconds. The next PING after local cancellation took
+about 4.2 seconds because the companion first finished its scan.
+
+**T-Embed host operation remains locked and untested.** The standalone
+ESP32-S3 diagnostic compiled with ESP-IDF 5.5.1. Its display, USB host,
+CH340 transport and recovery path still need hardware validation.
+The reference schematic shows USB-C sink pull-downs. Independent peripheral
+power alone cannot establish host role or prevent backfeed. USB-C role
+negotiation, power delivery and OTG remain unresolved. Do not flash the
+diagnostic or connect a powered fixture based on these results.
+
+See the [preflight measurements and electrical gate](tools/bw16/VALIDATION_095.md).
+
+### v0.9.4a USB simulation checkpoint
 
 The stable release remains **v0.8.4** with the BW16 v0.8.1 companion.
 On the T-Embed CC1101 Plus, v0.9.4 passed 16 of 17 primary hardware
@@ -12,8 +31,7 @@ Battery monitoring failed when the unpowered BW16 remained on the I2C bus.
 In v0.9.4a all eight follow-up checks passed. The experimental build retries
 failed gauge reads, shows unavailable data and resumes valid readings after
 BW16 power returns. The electrical cause remains unresolved.
-Physical USB host communication with the CH340, USB-C power delivery and
-OTG remain unverified. The bench build keeps host initialization, OTG
+The T-Embed bench build keeps host initialization, OTG
 activation and PMIC writes disabled.
 
 See the [hardware results](tools/bw16/VALIDATION_094.md) and

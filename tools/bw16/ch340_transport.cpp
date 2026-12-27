@@ -89,7 +89,14 @@ public:
         cfg.xCoreID = tskNO_AFFINITY;
         cfg.new_dev_cb = discover;
         cdc = cdc_acm_host_install(&cfg) == ESP_OK;
+#if defined(BW16_STANDALONE_DIAGNOSTIC)
+        // IDF cannot enumerate on an unpowered logical root port. Only a future
+        // reviewed standalone build may start it. This does not control the BQ25896.
+        if (!cdc || !hardwareApproved()) return false;
+        return usb_host_lib_set_root_port_power(true) == ESP_OK;
+#else
         return cdc;
+#endif
     }
     bool present(uint16_t vid, uint16_t pid) override {
         if (removed.exchange(false)) return false;

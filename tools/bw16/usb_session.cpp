@@ -33,7 +33,8 @@ void Bw16Session::start(uint32_t now) {
     since = now;
 }
 
-bool Bw16Session::scan(uint32_t now, Bw16SerialNet *out, size_t capacity) {
+bool Bw16Session::scan(uint32_t now, Bw16SerialNet *out, size_t capacity, Band band) {
+    if (band != Band::Five && band != Band::TwoFour && band != Band::Dual) return false;
     if (current != State::Connected || !out || !capacity) return false;
     // Process pending bytes as idle traffic before accepting a new request.
     // Never let an already queued SCAN_BEGIN become part of this scan.
@@ -62,7 +63,8 @@ bool Bw16Session::scan(uint32_t now, Bw16SerialNet *out, size_t capacity) {
     phase = Phase::Begin;
     current = State::Scanning;
     since = now;
-    if (io.send("SCAN 5\n")) return true;
+    requested = band;
+    if (io.send(band == Band::Five ? "SCAN 5\n" : band == Band::TwoFour ? "SCAN 24\n" : "SCAN DUAL\n")) return true;
     release(State::Error, Fault::Transport);
     return false;
 }
@@ -86,14 +88,15 @@ void Bw16Session::consume(uint32_t now) {
             return;
         }
     } else if (current == State::Scanning) {
-        if (phase == Phase::Begin && parser.event == E::Begin && parser.band == 5) {
+        if (phase == Phase::Begin && parser.event == E::Begin && parser.band == static_cast<int>(requested)) {
             phase = Phase::Records;
             return;
         }
         if (phase == Phase::Records) {
             if (parser.event == E::Net) {
                 if (parser.dropped) return release(State::Error, Fault::Capacity);
-                if (output[parser.networks-1].channel >= 36) return;
+                const bool five = output[parser.networks-1].channel >= 36;
+                if (requested == Band::Dual || five == (requested == Band::Five)) return;
             }
             if (parser.event == E::End && parser.end_count == parser.networks) {
                 completed = parser.networks;

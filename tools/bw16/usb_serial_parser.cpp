@@ -71,6 +71,8 @@ static Bw16Event processLine(Bw16SerialParser *p, Bw16SerialNet *out, size_t cap
         return Bw16Event::Info;
     }
     if (!strncmp(s, "SCAN_BEGIN ", 11)) {
+        if (strcmp(s+11, "DUAL") && strcmp(s+11, "24") && strcmp(s+11, "5"))
+            return Bw16Event::Error;
         ++p->saw_scan_begin;
         p->band = !strcmp(s+11, "5") ? 5 : !strcmp(s+11, "24") ? 24 : 0;
         return Bw16Event::Begin;

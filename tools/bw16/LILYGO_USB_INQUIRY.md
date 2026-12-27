@@ -16,6 +16,11 @@ USB serial device. Could you confirm the following for this hardware revision?
    controls and PMIC prerequisites apply? Is the shield compatible?
 5. Which USB-C host adapters or cables are supported, and how should the
    board return to normal USB programming and charging mode?
+6. Does K268-B-02 populate the V1.0 drawing's fixed 5.1 kOhm CC pull-downs
+   R7/R8 and OTG pull-up R13? Is battery-only host data supported without
+   boost or upstream VBUS using a separately powered, reverse-blocked
+   fixture? Please specify any approved fixture, required VBUS sensing,
+   leakage limits and safe charging conditions without PMIC programming.
 
 A revision-specific schematic, example or factory implementation reference
 would be appreciated. Thank you.

@@ -33,7 +33,8 @@ enum { ESP_OK, ESP_ERR_NOT_FINISHED, ESP_ERR_TIMEOUT, ESP_ERR_NOT_FOUND, ESP_INT
        pdPASS = 1, tskNO_AFFINITY = -1, NANJING_QINHENG_MICROE_VID = 0x1a86, CH340_PID_1 = 0x7523 };
 
 struct FakeDriver {
-    enum Failure { None, Host, Task, Cdc, Tx, Uninstall } failure = None;
+    enum Failure { None, Host, Task, Cdc, Root, Tx, Uninstall } failure = None;
+    int rootStarts = 0;
     bool allow = false, host = false, cdc = false, dev = false, done = false, stream = false;
     void (*worker)(void *) = nullptr;
     void *ctx = nullptr;
@@ -46,6 +47,13 @@ struct FakeDriver {
         callbacks.data_cb(reinterpret_cast<const uint8_t *>(s.data()), s.size(), callbacks.user_arg);
     }
 } fake;
+#ifdef BW16_STANDALONE_DIAGNOSTIC
+static int usb_host_lib_set_root_port_power(bool enable) {
+    assert(enable && fake.allow && fake.host && fake.cdc && fake.worker);
+    ++fake.rootStarts;
+    return fake.failure == FakeDriver::Root ? ESP_ERR_TIMEOUT : ESP_OK;
+}
+#endif
 static bool hardwareApproved() { return fake.allow; }
 static int pdMS_TO_TICKS(int ms) { return ms; }
 static StreamBufferHandle_t xStreamBufferCreate(int n, int) {

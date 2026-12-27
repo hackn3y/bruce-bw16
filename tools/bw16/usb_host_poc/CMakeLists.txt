@@ -1,3 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+if(BW16_DIAGNOSTIC)
+    set(PROJECT_VER "0.9.5-locked")
+    idf_build_set_property(MINIMAL_BUILD ON)
+endif()
 project(bw16_usb_host_poc)
