@@ -181,8 +181,12 @@ volatile int tftHeight = TFT_WIDTH;
  *********************************************************************/
 void begin_storage() {
     if (!setupLittleFS()) {
+#if defined(BW16_USB_POC) && BW16_USB_POC
+        Serial.println("[BW16] LittleFS mount failed. Automatic format disabled.");
+#else
         LittleFS.format();
         setupLittleFS();
+#endif
     }
     RAM_LOG("after LittleFS");
     bool checkFS = setupSdCard();

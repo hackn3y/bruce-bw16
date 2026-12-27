@@ -19,6 +19,9 @@
 #include "modules/wifi/sniffer.h"
 #include "modules/wifi/wifi_atks.h"
 #include "modules/wifi/bw16_scanner_menu.h"
+#if BW16_USB_POC
+void bw16UsbTestMenu();
+#endif
 
 #ifndef LITE_VERSION
 #include "modules/pwnagotchi/pwnagotchi.h"
@@ -66,6 +69,9 @@ void WifiMenu::optionsMenu() {
         options.push_back({"AP info", displayAPInfo});
     }
     options.push_back({"Wi-Fi Scanner", bw16WifiScannerMenu});
+#if BW16_USB_POC
+    options.push_back({"BW16 USB Test", bw16UsbTestMenu});
+#endif
     options.push_back({"Wifi Atks", wifi_atk_menu});
     options.push_back({"Evil Portal", [=]() {
                            // WebUI cleanup now handled automatically inside EvilPortal constructor

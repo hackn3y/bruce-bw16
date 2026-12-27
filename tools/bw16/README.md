@@ -1,5 +1,18 @@
 # Bruce BW16 I2C Scanner
 
+## Experimental USB simulation
+
+[v0.9.4 and v0.9.4a hardware results](VALIDATION_094.md) cover the
+simulation menu, shared-I2C gauge failure and recovery, scanner and NFC.
+Use the [integration notes](USB_INTEGRATION.md), [partition analysis](USB_READINESS.md)
+and [bench checklist](SIMULATION_CHECKLIST.md) for the experimental build.
+Run `python -B tools/bw16/run_usb_tests.py` from the repository root with
+a native C++11 compiler available. The [ESP-IDF POC](usb_host_poc_README.md)
+and driver-check environment are compile checks only. The stable flashing
+examples below do not apply to this checkpoint.
+
+## Stable integration
+
 This directory contains the BW16 v0.8.1 AmebaD Arduino firmware POC and protocol
 tests used with Bruce's T-Embed CC1101 Plus scanner integration.
 

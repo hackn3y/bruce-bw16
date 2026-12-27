@@ -206,7 +206,12 @@ void showDeviceInfo() {
     area.addLine("");
 
     area.addLine("[BAT]");
+#if BW16_USB_POC && defined(GAUGE_BQ27220)
+    const int percent = hal_gauge_get_percent();
+    area.addLine(percent < 0 ? String("Charge: N/A") : "Charge: " + String(percent) + "%");
+#else
     area.addLine("Charge: " + String(getBattery()) + "%");
+#endif
     DeviceGaugeInfo gi;
     if (hal_gauge_get_info(gi)) {
 #ifdef BQ27220_I2C_ADDRESS
@@ -215,9 +220,17 @@ void showDeviceInfo() {
         area.addLine("Curr Capacity: " + String(gi.remain_cap_mah) + "mAh");
         area.addLine("Full Capacity: " + String(gi.full_cap_mah) + "mAh");
         area.addLine("Design Capacity: " + String(gi.design_cap_mah) + "mAh");
+#if BW16_USB_POC && defined(GAUGE_BQ27220)
+        area.addLine("Discharging: " + String(!gi.charging));
+#else
         area.addLine("Charging: " + String(gi.charging));
+#endif
         area.addLine("Charging Voltage: " + String(((double)gi.charging_mv / 1000.0)) + "V");
         area.addLine("Charging Current: " + String(gi.charging_ma) + "mA");
+#if BW16_USB_POC && defined(GAUGE_BQ27220)
+        if (gi.time_to_empty_min == 65535) area.addLine("Time to Empty: N/A");
+        else
+#endif
         area.addLine(
             "Time to Empty: " + String((gi.time_to_empty_min / 1440)) + " days " +
             String(((gi.time_to_empty_min % 1440) / 60)) + " hrs " +
@@ -229,6 +242,10 @@ void showDeviceInfo() {
         area.addLine("Curr Current: " + String(gi.curr_instant_ma) + "mA");
         area.addLine("Avg Current: " + String(gi.curr_average_ma) + "mA");
         area.addLine("Raw Current: " + String(gi.curr_raw_ma) + "mA");
+#if BW16_USB_POC && defined(GAUGE_BQ27220)
+    } else {
+        area.addLine("Gauge data unavailable");
+#endif
     }
 
     area.show();

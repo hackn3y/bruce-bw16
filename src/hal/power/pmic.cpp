@@ -1,5 +1,11 @@
 #include "pmic.h"
 
+// BW16 bench images must never program the charger, including at startup.
+// Use the existing no-PMIC implementation for all callers, including OTG.
+#if defined(BW16_USB_POC) && BW16_USB_POC
+#undef PMIC_BQ25896
+#endif
+
 #if defined(PMIC_BQ25896)
 #define XPOWERS_CHIP_BQ25896
 #include <Wire.h>

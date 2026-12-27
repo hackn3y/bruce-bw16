@@ -2,6 +2,23 @@
 
 # :shark: Bruce
 
+## Bruce-BW16 v0.9.4a · USB simulation checkpoint
+
+The stable release remains **v0.8.4** with the BW16 v0.8.1 companion.
+On the T-Embed CC1101 Plus, v0.9.4 passed 16 of 17 primary hardware
+checks, including the simulated USB menu and real BW16 I2C scanning.
+Battery monitoring failed when the unpowered BW16 remained on the I2C bus.
+
+In v0.9.4a all eight follow-up checks passed. The experimental build retries
+failed gauge reads, shows unavailable data and resumes valid readings after
+BW16 power returns. The electrical cause remains unresolved.
+Physical USB host communication with the CH340, USB-C power delivery and
+OTG remain unverified. The bench build keeps host initialization, OTG
+activation and PMIC writes disabled.
+
+See the [hardware results](tools/bw16/VALIDATION_094.md) and
+[BW16 development guide](tools/bw16/README.md).
+
 Bruce is a versatile ESP32 firmware packed with offensive-security tools, built to make Red Team operations fast and portable.
 
 It also supports [M5Stack](https://shop.m5stack.com), [LILYGO](https://lilygo.cc) , [RockBase IoT](https://www.rockbaseiot.com) and [Elecrow](https://www.elecrow.com) products, and works great with the Cardputer, Sticks, M5Cores, T-Decks and T-Embeds.

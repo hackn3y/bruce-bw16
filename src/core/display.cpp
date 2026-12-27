@@ -1270,8 +1270,19 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title) {
 }
 
 void drawStatusBar() {
+#if BW16_USB_POC && defined(GAUGE_BQ27220)
+    const int bat = hal_gauge_get_percent();
+    if (bat >= 0) drawBatteryStatus(bat);
+    else {
+        tft.fillRect(tftWidth - BORDER_PAD_X - 10 * LW * FP, BORDER_PAD_X, 10 * LW * FP, 8 * FP + 2, bruceConfig.bgColor);
+        tft.setTextSize(FP);
+        tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
+        tft.drawRightString("BAT N/A", tftWidth - BORDER_PAD_X, BORDER_PAD_X, 1);
+    }
+#else
     uint8_t bat = getBattery();
     if (bat > 0) drawBatteryStatus(bat);
+#endif
 
     if (bruceConfig.theme.border) {
         tft.drawRoundRect(
@@ -1448,9 +1459,14 @@ void printCenterFootnote(const String &text) {
 }
 
 void drawBatteryStatus(uint8_t bat) {
+#if !BW16_USB_POC || !defined(GAUGE_BQ27220)
     if (bat == 0) return;
 
     bool charging = isCharging();
+#else
+    // The gauge discharge bit alone cannot establish active charging.
+    const bool charging = false;
+#endif
 
     uint16_t color = bruceConfig.priColor;
     uint16_t barcolor = bruceConfig.priColor;
